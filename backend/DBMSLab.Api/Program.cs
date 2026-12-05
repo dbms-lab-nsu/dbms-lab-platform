@@ -58,6 +58,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
         };
+
+        options.Events.OnChallenge = context =>
+        {
+            if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<BearerChallengeProblemDetailsAttribute>() is null)
+                return Task.CompletedTask;
+
+            context.HandleResponse();
+            context.Response.Headers.WWWAuthenticate = JwtBearerDefaults.AuthenticationScheme;
+            return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized",
+                detail: "A valid bearer token is required.", instance: context.Request.Path,
+                extensions: new Dictionary<string, object?> { ["traceId"] = context.HttpContext.TraceIdentifier })
+                .ExecuteAsync(context.HttpContext);
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -93,7 +106,8 @@ builder.Services.AddOpenApi(options =>
         }
 
         if (context.JsonTypeInfo.Type == typeof(LessonProgressRequest)
-            || context.JsonTypeInfo.Type == typeof(LessonProgressResponse))
+            || context.JsonTypeInfo.Type == typeof(LessonProgressResponse)
+            || context.JsonTypeInfo.Type == typeof(CourseLessonProgressDto))
         {
             // Describe the strict string converter; nullable storage is used only for Required validation.
             foreach (var key in schema.Properties?.Keys

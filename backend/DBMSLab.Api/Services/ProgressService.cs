@@ -51,12 +51,7 @@ public sealed class ProgressService(
     /// </summary>
     public async Task<CourseProgressDto> GetCourseProgressAsync(Guid userId, Guid courseId, CancellationToken ct = default)
     {
-        if (!await db.Courses.AnyAsync(x => x.Id == courseId, ct))
-            throw new ContentNotFoundException("The course was not found.");
-
-        var isEnrolled = await enrollments.ExistsAsync(userId, courseId, ct);
-        if (!isEnrolled)
-            throw new ContentAccessDeniedException("You are not enrolled in this course.");
+        await RequireCourseEnrollmentAsync(userId, courseId, ct);
 
         var publishedLessons = await db.Lessons
             .Where(x => x.Topic.Module.CourseId == courseId && x.IsPublished)
@@ -77,5 +72,22 @@ public sealed class ProgressService(
         int percent = total == 0 ? 0 : (int)Math.Round((double)completed / total * 100);
 
         return new CourseProgressDto(courseId, completed, total, percent);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CourseLessonProgressDto>> GetCourseLessonProgressAsync(
+        Guid userId, Guid courseId, CancellationToken ct = default)
+    {
+        await RequireCourseEnrollmentAsync(userId, courseId, ct);
+        return await progress.GetPublishedLessonProgressAsync(userId, courseId, ct);
+    }
+
+    private async Task RequireCourseEnrollmentAsync(Guid userId, Guid courseId, CancellationToken ct)
+    {
+        if (!await db.Courses.AnyAsync(x => x.Id == courseId, ct))
+            throw new ContentNotFoundException("The course was not found.");
+
+        if (!await enrollments.ExistsAsync(userId, courseId, ct))
+            throw new ContentAccessDeniedException("You are not enrolled in this course.");
     }
 }
