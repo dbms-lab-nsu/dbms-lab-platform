@@ -55,10 +55,13 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
     container_name: dbms-lab-frontend
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
