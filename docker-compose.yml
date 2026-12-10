@@ -23,6 +23,7 @@ services:
       context: ./backend/DBMSLab.Api
       dockerfile: Dockerfile
       target: migrations
+      network: host
     restart: "no"
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
@@ -36,6 +37,7 @@ services:
     build:
       context: ./backend/DBMSLab.Api
       dockerfile: Dockerfile
+      network: host
     container_name: dbms-lab-backend
     restart: unless-stopped
     environment:
@@ -55,10 +57,14 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      network: host
+      args:
+        BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
     container_name: dbms-lab-frontend
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     depends_on:

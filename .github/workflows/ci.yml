@@ -1,0 +1,246 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_perfomance:
+        description: Run the optional perfomance suite
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  API_BASE_URL: http://localhost:8080
+  TEST_PROVISION_AUTHOR: "1"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-frontend:
+    name: Frontend / lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build lint stage
+        run: docker build --target lint -f frontend/Dockerfile frontend/
+
+  integration:
+    name: Integration / full stack
+    needs: lint-frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create environment
+        run: |
+          cp .env.example .env
+          jwt_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt_key"
+          echo "JWT_KEY=$jwt_key" >> "$GITHUB_ENV"
+          echo "JWT_KEY=$jwt_key" >> .env
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build services
+        env:
+          BUILDX_CACHE_FROM: type=gha,scope=dbms-lab
+          BUILDX_CACHE_TO: type=gha,mode=max,scope=dbms-lab
+        run: docker compose build
+
+      - name: Start services
+        run: docker compose up -d
+
+      - name: Wait for frontend and backend
+        run: |
+          deadline=$((SECONDS + 120))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            frontend_ok=false
+            if curl --fail --silent --output /dev/null http://localhost:3000; then
+              frontend_ok=true
+            fi
+            backend_ok=false
+            health="$(curl --fail --silent http://localhost:8080/api/health/db || true)"
+            if echo "$health" | grep -q '"status":"OK"'; then
+              backend_ok=true
+            fi
+            if $frontend_ok && $backend_ok; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs postgres migrations backend frontend
+          exit 1
+
+      - name: Run auth smoke test
+        run: pwsh -File scripts/test-auth.ps1
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --no-color > compose.log
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs
+          path: compose.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
+
+  api-tests:
+    name: API / ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: functional
+            expression: not jwt and not perfomance
+            jwt_signing: ""
+          - suite: jwt
+            expression: jwt and not perfomance
+            jwt_signing: --run-jwt-signing
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create environment
+        run: |
+          cp .env.example .env
+          jwt_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt_key"
+          echo "JWT_KEY=$jwt_key" >> "$GITHUB_ENV"
+          echo "JWT_KEY=$jwt_key" >> .env
+
+      - name: Start services
+        run: docker compose up -d --build postgres backend
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install test dependencies
+        working-directory: tests
+        run: uv sync --frozen
+
+      - name: Wait for backend
+        run: |
+          for i in {1..30}; do
+            if curl --fail --silent "$API_BASE_URL/api/health/db"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs postgres migrations backend
+          exit 1
+
+      - name: Run tests
+        working-directory: tests
+        run: >-
+          uv run --frozen --env-file ../.env pytest -v
+          -m "${{ matrix.expression }}"
+          ${{ matrix.jwt_signing }}
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color > compose.log
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-${{ matrix.suite }}-logs
+          path: compose.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop API services
+        if: always()
+        run: docker compose down --volumes
+
+  perfomance:
+    name: API / perfomance
+    if: github.event_name == 'workflow_dispatch' && inputs.run_perfomance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install test dependencies
+        working-directory: tests
+        run: uv sync --frozen
+
+      - name: Create environment
+        run: |
+          cp .env.example .env
+          jwt_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt_key"
+          echo "JWT_KEY=$jwt_key" >> "$GITHUB_ENV"
+          echo "JWT_KEY=$jwt_key" >> .env
+
+      - name: Start services
+        run: docker compose up -d --build postgres backend
+
+      - name: Wait for backend
+        run: |
+          for i in {1..30}; do
+            if curl --fail --silent "$API_BASE_URL/api/health/db"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Run perfomance tests
+        working-directory: tests
+        run: uv run --frozen pytest -v -m perfomance
+
+      - name: Collect logs on failure
+        if: failure()
+        run: docker compose logs --no-color > compose.log
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-perfomance-logs
+          path: compose.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop API services
+        if: always()
+        run: docker compose down --volumes
