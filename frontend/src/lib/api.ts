@@ -24,6 +24,59 @@ export interface UserResponse {
   roles: string[];
 }
 
+export interface CourseDto {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  requiresAuthentication: boolean;
+}
+
+export interface CourseCatalogDto {
+  items: CourseDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface LessonSummaryDto {
+  id: string;
+  title: string;
+  sortOrder: number;
+  type: string;
+  requiresAuthentication: boolean;
+  isAccessible: boolean;
+}
+
+export interface TopicDto {
+  id: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  items: LessonSummaryDto[];
+  type: string;
+  requiresAuthentication: boolean;
+}
+
+export interface ModuleDto {
+  id: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  topics: TopicDto[];
+  type: string;
+  requiresAuthentication: boolean;
+}
+
+export interface CourseStructureDto {
+  id: string;
+  title: string;
+  description: string;
+  modules: ModuleDto[];
+  type: string;
+  requiresAuthentication: boolean;
+}
+
 type UnauthorizedHandler = () => void;
 
 let onUnauthorized: UnauthorizedHandler | null = null;
@@ -82,6 +135,7 @@ async function request<T>(
   if (!res.ok) {
     throw await parseError(res);
   }
+
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -92,12 +146,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-
   login: (body: { email: string; password: string }) =>
     request<LoginResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
     }),
-
   me: (token: string) => request<UserResponse>("/api/auth/me", { token }),
+  getCourses: (page: number, pageSize: number) =>
+    request<CourseCatalogDto>(`/api/courses?page=${page}&pageSize=${pageSize}`),
+  getCourse: (id: string) => request<CourseDto>(`/api/courses/${id}`),
+  getCourseStructure: (id: string) =>
+    request<CourseStructureDto>(`/api/courses/${id}/structure`),
 };

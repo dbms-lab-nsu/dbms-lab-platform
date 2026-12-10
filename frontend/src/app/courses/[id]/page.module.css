@@ -1,0 +1,142 @@
+.page {
+  padding: 48px 0;
+}
+
+.backLink {
+  display: inline-block;
+  margin-bottom: 24px;
+  font-size: 14px;
+  color: var(--text-secondary, #666);
+  text-decoration: none;
+  transition: 0.2s;
+}
+
+.backLink:hover {
+  color: var(--text-primary, #000);
+}
+
+.header {
+  margin-bottom: 48px;
+}
+
+.title {
+  font-size: 32px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: var(--text-primary, #000);
+}
+
+.description {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-secondary, #666);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.module {
+  padding: 24px;
+  background: var(--foreground, #fff);
+  border: 1px solid var(--button-secondary-border, #ebebeb);
+  border-radius: 12px;
+}
+
+.moduleTitle {
+  font-size: 24px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--text-primary, #000);
+}
+
+.moduleDescription {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary, #666);
+  margin-bottom: 24px;
+}
+
+.topics {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.topic {
+  padding: 16px;
+  background: var(--background, #fafafa);
+  border-radius: 8px;
+}
+
+.topicTitle {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--text-primary, #000);
+}
+
+.topicDescription {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary, #666);
+  margin-bottom: 16px;
+}
+
+.lessons {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--foreground, #fff);
+  border: 1px solid var(--button-secondary-border, #ebebeb);
+  border-radius: 6px;
+}
+
+.lessonLocked {
+  opacity: 0.6;
+}
+
+.lessonTitle {
+  font-size: 14px;
+  color: var(--text-primary, #000);
+}
+
+.lockBadge {
+  font-size: 12px;
+  padding: 4px 8px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  color: var(--text-secondary, #666);
+}
+
+.state {
+  text-align: center;
+  padding: 64px 0;
+}
+
+.errorText {
+  color: #d32f2f;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 600px) {
+  .module {
+    padding: 16px;
+  }
+
+  .topic {
+    padding: 12px;
+  }
+}
