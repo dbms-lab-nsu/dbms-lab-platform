@@ -10,6 +10,9 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.17.2",
 ]
+ui = [
+    "pytest-playwright>=0.7.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["api"]
@@ -18,4 +21,6 @@ markers = [
     "perfomance: concurrency and performance tests, excluded by default",
     "jwt: JWT security tests against the API",
     "jwt_signing: tests requiring the test backend JWT_KEY and --run-jwt-signing",
+    "integration: browser tests using the real backend",
+    "mocked: browser tests with intercepted API responses",
 ]
