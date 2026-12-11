@@ -97,10 +97,21 @@ waits for the frontend and API proxy, and runs pytest. JUnit, failure screenshot
 traces, and service logs are uploaded for seven days. The job always attempts to
 stop services and remove its disposable CI volumes. Existing API jobs are unchanged.
 
-## Migration status
+## Validation status
 
-No runtime validation has been performed for this migration.
-Updating ../uv.lock was blocked by a DNS error reaching pypi.org. Before using
-the --locked commands or running the UI workflow, run uv lock from tests/ with
-network access and include the updated lock file in the change. Remove this
-lock-file blocker note after the dependency resolution succeeds.
+UI dependencies are included in ../uv.lock.
+
+On 2026-12-11, the full API and UI suite was run from tests/:
+
+```bash
+uv run --offline --no-sync --env-file ../.env \
+  pytest api ui -v -m '' --run-jwt-signing --tb=short
+```
+
+Result: 135 passed and 1 xfailed in 28.63 seconds, including all 33 Chromium UI
+cases. The expected failure is the existing concurrent duplicate registration
+issue tracked by the API suite.
+
+This run used the existing local environment and running application stack.
+It did not validate dependency installation from the lock file, a fresh Docker
+build, or execution of the GitHub Actions workflow.
