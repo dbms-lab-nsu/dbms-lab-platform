@@ -1,5 +1,10 @@
 # API tests
 
+UI tests also use pytest. See [ui/README.md](ui/README.md) for installing the ui
+dependency group, starting the full root Compose stack, running API and UI suites
+together, and collecting browser traces. A bare pytest invocation still runs
+only the API suite and does not require browser dependencies.
+
 The suite uses pytest and httpx. Install uv and Python 3.14 or newer.
 Use the existing repository .env with JWT_KEY set. Start the ordinary stack from
 the repository root:
