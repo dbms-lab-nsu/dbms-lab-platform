@@ -30,6 +30,75 @@
   font-size: 16px;
   line-height: 1.6;
   color: var(--text-secondary, #666);
+  margin-bottom: 24px;
+}
+
+.enrollSection {
+  margin-top: 24px;
+}
+
+.enrollBtn {
+  padding: 12px 24px;
+  background: var(--text-primary, #000);
+  color: var(--background, #fff);
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.enrollBtn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.enrollBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.enrollError {
+  margin-top: 12px;
+  color: #d32f2f;
+  font-size: 14px;
+}
+
+.progressSection {
+  margin-top: 24px;
+}
+
+.progressBar {
+  width: 100%;
+  height: 8px;
+  background: var(--button-secondary-border, #ebebeb);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.progressFill {
+  height: 100%;
+  background: #4caf50;
+  transition: width 0.3s ease;
+}
+
+.progressText {
+  font-size: 14px;
+  color: var(--text-secondary, #666);
+}
+
+.loginPrompt {
+  margin-top: 24px;
+  padding: 16px;
+  background: var(--background, #fafafa);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.loginPrompt a {
+  color: var(--text-primary, #000);
+  font-weight: 500;
 }
 
 .content {
@@ -121,6 +190,30 @@
   color: var(--text-secondary, #666);
 }
 
+.lessonActions {
+  display: flex;
+  gap: 8px;
+}
+
+.statusBtn {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--button-secondary-border, #ebebeb);
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.statusBtn:hover:not(:disabled) {
+  border-color: var(--text-primary, #000);
+}
+
+.statusBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .state {
   text-align: center;
   padding: 64px 0;
@@ -138,5 +231,19 @@
 
   .topic {
     padding: 12px;
+  }
+
+  .lesson {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .lessonActions {
+    width: 100%;
+  }
+
+  .statusBtn {
+    flex: 1;
   }
 }

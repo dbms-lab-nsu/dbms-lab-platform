@@ -77,6 +77,32 @@ export interface CourseStructureDto {
   requiresAuthentication: boolean;
 }
 
+export type LessonProgressStatus = "NotStarted" | "InProgress" | "Completed";
+
+export interface EnrollmentResponse {
+  courseId: string;
+  enrolledAt: string;
+}
+
+export interface EnrollmentListResponse {
+  courseId: string;
+  courseTitle: string;
+  enrolledAt: string;
+}
+
+export interface CourseProgressDto {
+  courseId: string;
+  completedLessons: number;
+  totalLessons: number;
+  progressPercent: number;
+}
+
+export interface LessonProgressResponse {
+  lessonId: string;
+  status: LessonProgressStatus;
+  updatedAt: string;
+}
+
 type UnauthorizedHandler = () => void;
 
 let onUnauthorized: UnauthorizedHandler | null = null;
@@ -98,6 +124,7 @@ async function parseError(res: Response): Promise<ApiError> {
   let message = `Ошибка сервера (${res.status})`;
   if (typeof b.message === "string") message = b.message;
   else if (typeof b.error === "string") message = b.error;
+  else if (typeof b.title === "string") message = b.title;
 
   let fieldErrors: string[] | undefined;
   if (Array.isArray(b.errors)) {
@@ -157,4 +184,23 @@ export const api = {
   getCourse: (id: string) => request<CourseDto>(`/api/courses/${id}`),
   getCourseStructure: (id: string) =>
     request<CourseStructureDto>(`/api/courses/${id}/structure`),
+  enrollInCourse: (courseId: string, token: string) =>
+    request<EnrollmentResponse>(`/api/me/enrollments/${courseId}`, {
+      method: "PUT",
+      token,
+    }),
+  getMyEnrollments: (token: string) =>
+    request<EnrollmentListResponse[]>("/api/me/enrollments", { token }),
+  getCourseProgress: (courseId: string, token: string) =>
+    request<CourseProgressDto>(`/api/me/courses/${courseId}/progress`, { token }),
+  updateLessonProgress: (
+    lessonId: string,
+    status: LessonProgressStatus,
+    token: string,
+  ) =>
+    request<LessonProgressResponse>(`/api/me/lessons/${lessonId}/progress`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify({ status }),
+    }),
 };
