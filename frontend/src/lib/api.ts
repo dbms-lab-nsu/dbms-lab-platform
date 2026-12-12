@@ -24,6 +24,85 @@ export interface UserResponse {
   roles: string[];
 }
 
+export interface CourseDto {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  requiresAuthentication: boolean;
+}
+
+export interface CourseCatalogDto {
+  items: CourseDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface LessonSummaryDto {
+  id: string;
+  title: string;
+  sortOrder: number;
+  type: string;
+  requiresAuthentication: boolean;
+  isAccessible: boolean;
+}
+
+export interface TopicDto {
+  id: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  items: LessonSummaryDto[];
+  type: string;
+  requiresAuthentication: boolean;
+}
+
+export interface ModuleDto {
+  id: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  topics: TopicDto[];
+  type: string;
+  requiresAuthentication: boolean;
+}
+
+export interface CourseStructureDto {
+  id: string;
+  title: string;
+  description: string;
+  modules: ModuleDto[];
+  type: string;
+  requiresAuthentication: boolean;
+}
+
+export type LessonProgressStatus = "NotStarted" | "InProgress" | "Completed";
+
+export interface EnrollmentResponse {
+  courseId: string;
+  enrolledAt: string;
+}
+
+export interface EnrollmentListResponse {
+  courseId: string;
+  courseTitle: string;
+  enrolledAt: string;
+}
+
+export interface CourseProgressDto {
+  courseId: string;
+  completedLessons: number;
+  totalLessons: number;
+  progressPercent: number;
+}
+
+export interface LessonProgressResponse {
+  lessonId: string;
+  status: LessonProgressStatus;
+  updatedAt: string;
+}
+
 type UnauthorizedHandler = () => void;
 
 let onUnauthorized: UnauthorizedHandler | null = null;
@@ -45,6 +124,7 @@ async function parseError(res: Response): Promise<ApiError> {
   let message = `Ошибка сервера (${res.status})`;
   if (typeof b.message === "string") message = b.message;
   else if (typeof b.error === "string") message = b.error;
+  else if (typeof b.title === "string") message = b.title;
 
   let fieldErrors: string[] | undefined;
   if (Array.isArray(b.errors)) {
@@ -82,6 +162,7 @@ async function request<T>(
   if (!res.ok) {
     throw await parseError(res);
   }
+
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -92,12 +173,34 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-
   login: (body: { email: string; password: string }) =>
     request<LoginResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
     }),
-
   me: (token: string) => request<UserResponse>("/api/auth/me", { token }),
+  getCourses: (page: number, pageSize: number) =>
+    request<CourseCatalogDto>(`/api/courses?page=${page}&pageSize=${pageSize}`),
+  getCourse: (id: string) => request<CourseDto>(`/api/courses/${id}`),
+  getCourseStructure: (id: string) =>
+    request<CourseStructureDto>(`/api/courses/${id}/structure`),
+  enrollInCourse: (courseId: string, token: string) =>
+    request<EnrollmentResponse>(`/api/me/enrollments/${courseId}`, {
+      method: "PUT",
+      token,
+    }),
+  getMyEnrollments: (token: string) =>
+    request<EnrollmentListResponse[]>("/api/me/enrollments", { token }),
+  getCourseProgress: (courseId: string, token: string) =>
+    request<CourseProgressDto>(`/api/me/courses/${courseId}/progress`, { token }),
+  updateLessonProgress: (
+    lessonId: string,
+    status: LessonProgressStatus,
+    token: string,
+  ) =>
+    request<LessonProgressResponse>(`/api/me/lessons/${lessonId}/progress`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify({ status }),
+    }),
 };
