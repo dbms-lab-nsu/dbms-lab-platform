@@ -25,6 +25,7 @@ ARTIFACTS.mkdir(parents=True)
 password, key = secrets.token_hex(24), secrets.token_hex(32)
 env = dict(os.environ, POSTGRES_DB='dbms_lab', POSTGRES_USER='dbms_lab_user',
            POSTGRES_PASSWORD=password, JWT_KEY=key, POSTGRES_PORT='0',
+           DATABASE_CONNECTION_STRING=f'Host=postgres;Port=5432;Database=dbms_lab;Username=dbms_lab_user;Password={password}',
            BACKEND_PORT='0', FRONTEND_PORT='0', ASPNETCORE_ENVIRONMENT='Development',
            COMPOSE_PROFILES='', COMPOSE_FILE=str(ROOT / 'docker-compose.yml'))
 
@@ -86,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix=PROJECT) as temporary:
             assert sql('SELECT id FROM infra_persistence_check') == '42'
             print('PASS: PostgreSQL readiness, client container DNS/auth/SQL, DB persistence after recreation')
         else:
-            compose('build', 'backend', 'migrate', timeout=options.build_timeout)
+            compose('build', 'backend', 'migrations', timeout=options.build_timeout)
             compose('up', '-d', '--wait', '--wait-timeout', '180', 'backend', timeout=240)
             address = compose('port', 'backend', '8080')
             url = 'http://' + address
