@@ -1,3 +1,1 @@
-export function ciNegativeCheck(value: any): any {
-    return value;
-}
+export const ciNegativeCheck: number = "wrong";
