@@ -23,7 +23,6 @@ services:
       context: ./backend/DBMSLab.Api
       dockerfile: Dockerfile
       target: migrations
-    entrypoint: [ "/bin/sh", "-c", "echo intentional-migration-failure >&2; exit 42" ]
     restart: "no"
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
