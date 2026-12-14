@@ -32,8 +32,18 @@ def test_page_content(page, path, heading):
             expect(main.get_by_label("Фамилия", exact=True)).to_be_visible()
         name = "Войти" if path == "/login" else "Зарегистрироваться"
         expect(main.get_by_role("button", name=name, exact=True)).to_be_enabled()
-    else:
-        expect(main.get_by_text("Страница в разработке", exact=True)).to_be_visible()
+    elif path == "/":
+        catalog = main.get_by_role("link", name="Перейти к каталогу курсов")
+        expect(catalog).to_be_visible()
+        expect(catalog).to_have_attribute("href", "/courses")
+    elif path == "/courses":
+        courses = main.locator('a[href^="/courses/"]')
+        empty = main.get_by_text("Курсы пока не опубликованы", exact=True)
+        expect(courses.first.or_(empty)).to_be_visible()
+    elif path == "/profile":
+        login = main.get_by_role("link", name="Войдите", exact=True)
+        expect(login).to_be_visible()
+        expect(login).to_have_attribute("href", "/login")
     expect(page.get_by_role("link", name="DBMS Lab", exact=True)).to_be_visible()
 
 
@@ -136,15 +146,19 @@ def test_registration_and_session_lifecycle(page, viewport_width):
 
 @pytest.mark.mocked
 @pytest.mark.parametrize(
-    ("status", "message"),
+    ("status", "payload", "message"),
     [
-        (401, "Неверный email или пароль."),
-        (403, "Ошибка сервера (403)"),
-        (404, "Ошибка сервера (404)"),
-        (None, "Сервер недоступен. Проверьте соединение и попробуйте позже."),
+        (401, {"title": "Request failed"}, "Неверный email или пароль."),
+        (403, {}, "Ошибка сервера (403)"),
+        (404, {}, "Ошибка сервера (404)"),
+        (403, {"title": "Доступ запрещён"}, "Доступ запрещён"),
+        (404, {"title": "Ресурс не найден"}, "Ресурс не найден"),
+        (500, {"message": "Ошибка сервиса"}, "Ошибка сервиса"),
+        (500, {"error": "Сервис недоступен"}, "Сервис недоступен"),
+        (None, {}, "Сервер недоступен. Проверьте соединение и попробуйте позже."),
     ],
 )
-def test_login_error(page, status, message):
+def test_login_error(page, status, payload, message):
     def respond(route):
         if status is None:
             route.abort("failed")
@@ -152,7 +166,7 @@ def test_login_error(page, status, message):
             route.fulfill(
                 status=status,
                 content_type="application/problem+json",
-                body=json.dumps({"status": status, "title": "Request failed"}),
+                body=json.dumps({"status": status, **payload}),
             )
 
     page.route("**/api/auth/login", respond)

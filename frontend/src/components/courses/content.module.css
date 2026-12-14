@@ -1,0 +1,135 @@
+.page {
+  padding: 2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.page a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.page a:focus-visible,
+.page button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 4px;
+}
+
+.page button {
+  padding: 0.65rem 1rem;
+  color: var(--foreground);
+  background: var(--header-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 0.4rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.panel {
+  min-width: 0;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  background: var(--header-bg);
+}
+
+.structure h2 { font-size: 1.25rem; }
+.structure h3, .structure h4 { font-size: 1rem; }
+.structure ul { list-style: none; padding-left: 0.75rem; }
+.structure li { margin-top: 0.75rem; }
+.structure a { display: inline-block; padding: 0.4rem 0; }
+.structure a[aria-current="page"] {
+  font-weight: 700;
+  border-left: 3px solid var(--primary);
+  padding-left: 0.5rem;
+}
+
+.material {
+  margin-top: 1.5rem;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+.material p {
+  margin: 0 0 1rem;
+}
+
+.material ul,
+.material ol {
+  margin: 0 0 1.25rem;
+  padding-left: 1.75rem;
+}
+
+.material li {
+  margin-bottom: 0.4rem;
+}
+
+.material code {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.9em;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.25rem;
+}
+
+.material pre {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  padding: 1rem;
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  background: var(--background);
+  white-space: pre;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.transitions, .message {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.transitions {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.progress {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.progress button {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.progress button:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.progress button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.progress [role="status"] {
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
