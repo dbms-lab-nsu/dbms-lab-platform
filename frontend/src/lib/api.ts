@@ -154,7 +154,12 @@ export const api = {
   me: (token: string) => request<UserResponse>("/api/auth/me", { token }),
   getCourses: (page: number, pageSize: number) =>
     request<CourseCatalogDto>(`/api/courses?page=${page}&pageSize=${pageSize}`),
-  getCourse: (id: string) => request<CourseDto>(`/api/courses/${id}`),
-  getCourseStructure: (id: string) =>
-    request<CourseStructureDto>(`/api/courses/${id}/structure`),
-};
+  getCourse: (id: string, token?: string | null) =>
+    request<CourseDto>(`/api/courses/${id}`, {
+      token,
+    }),
+  
+  getCourseStructure: (id: string, token?: string | null) =>
+    request<CourseStructureDto>(`/api/courses/${id}/structure`, {
+      token,
+    }),
