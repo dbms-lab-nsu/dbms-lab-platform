@@ -1,0 +1,142 @@
+.page {
+  padding: 48px 0;
+}
+
+.backLink {
+  display: inline-block;
+  margin-bottom: 24px;
+  font-size: 14px;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: 0.2s;
+}
+
+.backLink:hover {
+  color: var(--foreground);
+}
+
+.header {
+  margin-bottom: 48px;
+}
+
+.title {
+  font-size: 32px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: var(--foreground);
+}
+
+.description {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.module {
+  padding: 24px;
+  background: var(--header-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.moduleTitle {
+  font-size: 24px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--foreground);
+}
+
+.moduleDescription {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+.topics {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.topic {
+  padding: 16px;
+  background: var(--background);
+  border-radius: 8px;
+}
+
+.topicTitle {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--foreground);
+}
+
+.topicDescription {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+.lessons {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--header-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.lessonLocked {
+  opacity: 0.6;
+}
+
+.lessonTitle {
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.lockBadge {
+  font-size: 12px;
+  padding: 4px 8px;
+  background: var(--background);
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+
+.state {
+  text-align: center;
+  padding: 64px 0;
+}
+
+.errorText {
+  color: var(--danger);
+  margin-bottom: 16px;
+}
+
+@media (max-width: 600px) {
+  .module {
+    padding: 16px;
+  }
+
+  .topic {
+    padding: 12px;
+  }
+}
