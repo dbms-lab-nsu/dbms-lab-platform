@@ -100,3 +100,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+.firstPageLink {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.firstPageLink:hover {
+  color: var(--primary-hover);
+}
