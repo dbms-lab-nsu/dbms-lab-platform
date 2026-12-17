@@ -42,6 +42,15 @@ public sealed record LessonProgressResponse(
     [property: JsonConverter(typeof(LessonProgressStatusConverter))] LessonProgressStatus Status,
     DateTime UpdatedAt);
 
+/// <summary>Reports the current learner's progress for a published lesson.</summary>
+/// <param name="LessonId">The published lesson identifier.</param>
+/// <param name="Status">The stored status, or NotStarted when progress has never been saved.</param>
+/// <param name="UpdatedAt">The last saved status change in UTC, or null when no progress exists.</param>
+public sealed record CourseLessonProgressDto(
+    Guid LessonId,
+    [property: JsonConverter(typeof(LessonProgressStatusConverter))] LessonProgressStatus Status,
+    DateTime? UpdatedAt);
+
 public sealed record CourseProgressDto(
     Guid CourseId,
     int CompletedLessons,
