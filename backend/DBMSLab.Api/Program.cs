@@ -58,6 +58,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
         };
+
+        options.Events.OnChallenge = context =>
+        {
+            if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<BearerChallengeProblemDetailsAttribute>() is null)
+                return Task.CompletedTask;
+
+            context.HandleResponse();
+            context.Response.Headers.WWWAuthenticate = JwtBearerDefaults.AuthenticationScheme;
+            return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized",
+                detail: "A valid bearer token is required.", instance: context.Request.Path,
+                extensions: new Dictionary<string, object?> { ["traceId"] = context.HttpContext.TraceIdentifier })
+                .ExecuteAsync(context.HttpContext);
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -72,6 +85,7 @@ builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped<IProgressService, ProgressService>();
 
 builder.Services.AddScoped<LearningAccessService>();
+builder.Services.AddScoped<DemoDataSeeder>();
 
 builder.Services.AddScoped<ITestRepository, TestRepository>();
 builder.Services.AddScoped<ITestAttemptRepository, TestAttemptRepository>();
@@ -93,7 +107,8 @@ builder.Services.AddOpenApi(options =>
         }
 
         if (context.JsonTypeInfo.Type == typeof(LessonProgressRequest)
-            || context.JsonTypeInfo.Type == typeof(LessonProgressResponse))
+            || context.JsonTypeInfo.Type == typeof(LessonProgressResponse)
+            || context.JsonTypeInfo.Type == typeof(CourseLessonProgressDto))
         {
             // Describe the strict string converter; nullable storage is used only for Required validation.
             foreach (var key in schema.Properties?.Keys
@@ -123,6 +138,29 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
 app.UseCors("LocalFrontend");
+
+// Demo data seeding (Development only).
+// Runs after PostgreSQL migrations have been applied, either when
+// SEED_DEMO_DATA=true or when the --seed argument is passed.
+// Does not create test users with fixed passwords — the demo author has
+// no password and is not intended for sign-in.
+if (app.Environment.IsDevelopment())
+{
+    bool isSeedCommand = args.Length > 0 && args[0] == "--seed";
+    bool isSeedEnv = bool.TryParse(builder.Configuration["SEED_DEMO_DATA"], out var seedDemo) && seedDemo;
+
+    if (isSeedCommand || isSeedEnv)
+    {
+        using var scope = app.Services.CreateScope();
+        var seeder = scope.ServiceProvider.GetRequiredService<DemoDataSeeder>();
+        await seeder.SeedAsync();
+
+        // When invoked via --seed, exit immediately without starting the HTTP server.
+        if (isSeedCommand)
+            return;
+    }
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 

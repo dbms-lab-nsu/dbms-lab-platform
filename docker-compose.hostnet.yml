@@ -1,0 +1,24 @@
+# Local override for hosts where the buildkit NAT network cannot reach
+# package registries (NU1301 / npm timeouts). NOT used by CI.
+#
+# Usage from the repository root:
+#   docker compose -f docker-compose.yml -f docker-compose.hostnet.yml build
+#   docker compose -f docker-compose.yml -f docker-compose.hostnet.yml up -d
+#
+# Alternative: rename this file to docker-compose.override.yml so Compose
+# picks it up automatically — but do NOT commit it under that name, because
+# GitHub Actions buildx rejects build.network: host
+# ("additional privileges requested: pass --allow=network.host").
+
+services:
+  migrations:
+    build:
+      network: host
+
+  backend:
+    build:
+      network: host
+
+  frontend:
+    build:
+      network: host

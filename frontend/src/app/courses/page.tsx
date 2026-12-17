@@ -12,7 +12,18 @@ const PAGE_SIZE = 20;
 function CoursesList() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const pageParam = Number(searchParams.get("page")) || 1;
+  const rawPage = searchParams.get("page");
+
+  const parsedPage = rawPage === null
+    ? 1
+    : Number(rawPage);
+  
+  const pageParam =
+    Number.isInteger(parsedPage) &&
+    parsedPage >= 1 &&
+    parsedPage <= 2147483647
+      ? parsedPage
+      : 1;
 
   const [courses, setCourses] = useState<CourseDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -77,7 +88,20 @@ function CoursesList() {
 
       {!loading && !error && courses.length === 0 && (
         <div className={styles.state}>
-          <p>Курсы пока не опубликованы</p>
+          {totalCount === 0 ? (
+            <p>Курсы пока не опубликованы</p>
+          ) : (
+            <>
+              <p>На странице {pageParam} нет курсов.</p>
+      
+              <Link
+                href="/courses?page=1"
+                className={styles.firstPageLink}
+              >
+                Вернуться к первой странице
+              </Link>
+            </>
+          )}
         </div>
       )}
 

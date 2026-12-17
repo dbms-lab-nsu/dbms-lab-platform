@@ -28,17 +28,30 @@ export default function CoursePage() {
   const [updatingLessonId, setUpdatingLessonId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (status === "loading") {
+      return;
+    }
+
     let cancelled = false;
+
+    const token =
+      status === "authenticated" || status === "error"
+        ? readToken()
+        : null;
 
     async function loadCourse() {
       setLoading(true);
       setError(null);
       setErrorCode(null);
+      setCourse(null);
+      setStructure(null);
+
       try {
         const [courseData, structureData] = await Promise.all([
-          api.getCourse(courseId),
-          api.getCourseStructure(courseId),
+          api.getCourse(courseId, token),
+          api.getCourseStructure(courseId, token),
         ]);
+
         if (!cancelled) {
           setCourse(courseData);
           setStructure(structureData);
@@ -46,10 +59,12 @@ export default function CoursePage() {
       } catch (err) {
         if (!cancelled) {
           const apiErr = err as ApiError;
+
           if (apiErr.kind === "network") {
             setError("Не удалось подключиться к серверу");
           } else {
             setErrorCode(apiErr.status);
+
             if (apiErr.status === 404) {
               setError("Курс не найден");
             } else if (apiErr.status === 403) {
@@ -67,10 +82,11 @@ export default function CoursePage() {
     }
 
     loadCourse();
+
     return () => {
       cancelled = true;
     };
-  }, [courseId]);
+  }, [courseId, status]);
 
   useEffect(() => {
     if (status !== "authenticated") return;

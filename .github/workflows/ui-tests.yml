@@ -1,0 +1,87 @@
+name: UI Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  UI_BASE_URL: http://localhost:3000
+
+jobs:
+  ui-tests:
+    name: UI / Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install test dependencies
+        working-directory: tests
+        run: uv sync --locked --group ui
+
+      - name: Install Chromium
+        working-directory: tests
+        run: uv run --locked --group ui playwright install --with-deps chromium
+
+      - name: Create environment
+        run: |
+          cp .env.example .env
+          jwt_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt_key"
+          echo "JWT_KEY=$jwt_key" >> "$GITHUB_ENV"
+          echo "JWT_KEY=$jwt_key" >> .env
+
+      - name: Start services
+        run: docker compose up --build -d
+
+      - name: Wait for frontend and API proxy
+        run: |
+          for i in {1..60}; do
+            if curl --fail --silent --max-time 5 "$UI_BASE_URL/" > /dev/null &&
+               curl --fail --silent --max-time 5 "$UI_BASE_URL/api/health/db"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Run UI tests
+        working-directory: tests
+        run: >-
+          uv run --locked --group ui --env-file ../.env pytest ui -v
+          --browser chromium --tracing retain-on-failure --screenshot only-on-failure
+          --output test-results/browser --junitxml=test-results/ui.xml
+
+      - name: Collect service logs
+        if: always()
+        run: |
+          mkdir -p tests/test-results
+          docker compose logs --no-color > tests/test-results/compose.log 2>&1
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-results
+          path: tests/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes

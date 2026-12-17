@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: Integration / full stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMPOSE_PROJECT_NAME: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      SEED_DEMO_DATA: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create temporary environment
+        run: |
+          mkdir -p ci-logs
+          umask 077
+          jwt_key="$(openssl rand -hex 32)"
+          db_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$jwt_key"
+          echo "::add-mask::$db_password"
+          printf 'JWT_KEY=%s\nPOSTGRES_PASSWORD=%s\nDATABASE_CONNECTION_STRING=Host=postgres;Port=5432;Database=dbms_lab;Username=dbms_lab_user;Password=%s\n' \
+            "$jwt_key" "$db_password" "$db_password" > .env
+          docker compose config --quiet
+
+      # The existing frontend Dockerfile runs npm ci, ESLint, then next build.
+      - name: Build services (including frontend lint)
+        run: |
+          set -o pipefail
+          docker compose --progress plain build 2>&1 | tee ci-logs/build.log
+
+      - name: Start full stack and verify migrations
+        timeout-minutes: 4
+        run: |
+          set -o pipefail
+          timeout 180 docker compose up -d 2>&1 | tee ci-logs/startup.log
+          migration_id="$(docker compose ps -aq migrations)"
+          test -n "$migration_id"
+          state="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$migration_id")"
+          echo "migrations: $state" | tee ci-logs/migrations.log
+          test "$state" = 'exited 0'
+
+      - name: Wait for frontend and database through API proxy
+        timeout-minutes: 3
+        run: |
+          deadline=$((SECONDS + 120))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            frontend_code=000
+            db_code=000
+            if frontend_code=$(curl --silent --show-error --connect-timeout 2 --max-time 5 \
+              --output /dev/null --write-out '%{http_code}' http://localhost:3000/); then
+              :
+            fi
+            if db_code=$(curl --silent --show-error --connect-timeout 2 --max-time 5 \
+              --output ci-logs/db-health.json --write-out '%{http_code}' http://localhost:3000/api/health/db); then
+              :
+            fi
+            echo "frontend HTTP=$frontend_code; proxied DB health HTTP=$db_code" | tee -a ci-logs/readiness.log
+            if [ "$frontend_code" = 200 ] && [ "$db_code" = 200 ] && \
+              jq -e 'type == "object" and .status == "OK" and .database == "PostgreSQL"' ci-logs/db-health.json > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Timed out waiting for frontend HTTP 200 and PostgreSQL health through frontend proxy.'
+          exit 1
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p ci-logs
+          # Diagnostic failures must not prevent collection of the remaining files.
+          docker compose ps -a > ci-logs/containers.log 2>&1 || echo 'Unable to collect container states'
+          docker compose logs --no-color > ci-logs/compose.log 2>&1 || echo 'Unable to collect container logs'
+          curl --silent --show-error --max-time 5 http://localhost:8080/api/health/db \
+            > ci-logs/direct-db-health.log 2>&1 || echo 'Direct backend health unavailable'
+          cat ci-logs/containers.log
+
+      - name: Stop services
+        if: always()
+        timeout-minutes: 2
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          docker compose down --volumes --remove-orphans 2>&1 | tee ci-logs/cleanup.log
+
+      - name: Redact diagnostic files
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          env = Path('.env')
+          secrets = []
+          if env.exists():
+              for line in env.read_text().splitlines():
+                  key, _, value = line.partition('=')
+                  if key in {'JWT_KEY', 'POSTGRES_PASSWORD', 'DATABASE_CONNECTION_STRING'} and value:
+                      secrets.append(value)
+          for path in Path('ci-logs').glob('*'):
+              text = path.read_text(errors='replace')
+              for value in sorted(secrets, key=len, reverse=True):
+                  text = text.replace(value, '[REDACTED]')
+              path.write_text(text)
+          PY
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs
+          path: ci-logs/
+          if-no-files-found: warn
+          retention-days: 14
