@@ -4,14 +4,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:24.21.0-alpine AS builder
-WORKDIR /app
-
-ARG BACKEND_URL=http://backend:8080
-ENV BACKEND_URL=${BACKEND_URL}
-
-COPY --from=deps /app/node_modules ./node_modules
+FROM deps AS lint
 COPY . ./
+RUN npm run lint
+
+FROM lint AS builder
+
+ARG BACKEND_URL=http://localhost:8080
+ENV BACKEND_URL=$BACKEND_URL
 
 RUN npm run build
 
