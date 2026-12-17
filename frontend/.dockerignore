@@ -1,0 +1,16 @@
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/secrets
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12
+**/*.log
+**/.idea
+**/.vscode
+**/node_modules
+**/.next
+out
+coverage
