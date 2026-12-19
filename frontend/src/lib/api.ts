@@ -77,6 +77,19 @@ export interface CourseStructureDto {
   requiresAuthentication: boolean;
 }
 
+/** Protected lesson body; published lesson contents require a JWT. */
+export interface LessonDto {
+  id: string;
+  courseId: string;
+  moduleId: string;
+  topicId: string;
+  title: string;
+  sortOrder: number;
+  content: string;
+  type: "lesson";
+  requiresAuthentication: boolean;
+}
+
 export type LessonProgressStatus = "NotStarted" | "InProgress" | "Completed";
 
 export interface EnrollmentResponse {
@@ -189,6 +202,8 @@ export const api = {
     request<CourseStructureDto>(`/api/courses/${id}/structure`, {
       token,
     }),
+  getLesson: (lessonId: string, token: string) =>
+    request<LessonDto>(`/api/lessons/${lessonId}`, { token }),
   enrollInCourse: (courseId: string, token: string) =>
     request<EnrollmentResponse>(`/api/me/enrollments/${courseId}`, {
       method: "PUT",

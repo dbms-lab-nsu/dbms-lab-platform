@@ -1,0 +1,13 @@
+.page { padding: 38px 0 64px; display: grid; gap: 24px; min-width: 0; }
+.title { font-size: clamp(25px, 4vw, 36px); line-height: 1.2; }
+.back, .link { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.content { background: var(--header-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 160px; }
+.navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.navItem { border: 1px solid var(--border-color); border-radius: 9px; padding: 14px; display: flex; flex-direction: column; gap: 7px; color: var(--foreground); min-width: 0; }
+.navItem:hover { border-color: var(--primary); }
+.navHint { color: var(--text-muted); font-size: 13px; }
+.state { padding: 60px 0; display: grid; gap: 14px; }
+@media (max-width: 600px) {
+  .navigation { grid-template-columns: minmax(0, 1fr); }
+  .content { padding: 16px; }
+}
