@@ -23,11 +23,14 @@ const authNavItems = [
 export default function MobileMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
-  const { status, logout, refreshMe } = useAuth();
+  const { status, user, logout, refreshMe } = useAuth();
 
   const toggleMenu = () => setIsOpen(!isOpen);
 
-  const authItems = status === "authenticated" ? authNavItems : guestNavItems;
+  const authItems = status === "authenticated"
+    ? [...authNavItems, { label: "Мои курсы", href: "/my-courses" },
+       ...(user?.roles.includes("Author") ? [{ label: "Курсы автора", href: "/author" }] : [])]
+    : guestNavItems;
   const navItems = [
     ...publicNavItems,
     ...(status === "loading" || status === "error" ? [] : authItems),

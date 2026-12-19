@@ -7,7 +7,7 @@ import styles from "./Navigation.module.css";
 
 export default function Navigation() {
   const pathname = usePathname();
-  const { status } = useAuth();
+  const { status, user } = useAuth();
 
   const navItems = [
     { label: "Главная", href: "/" },
@@ -16,6 +16,10 @@ export default function Navigation() {
 
   if (status === "authenticated") {
     navItems.push({ label: "Мои курсы", href: "/my-courses" });
+  }
+
+  if (status === "authenticated" && user?.roles.includes("Author")) {
+    navItems.push({ label: "Курсы автора", href: "/author" });
   }
 
   return (
