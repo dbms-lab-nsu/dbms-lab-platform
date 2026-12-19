@@ -293,6 +293,13 @@ Accept: application/json
 `courseId`, `moduleId` и `topicId` задают положение урока в дереве.
 `content` возвращается как сохранённая строка, без преобразования разметки.
 
+The lesson viewer supports plain text and a restricted subset of HTML:
+`p`, `ul`, `ol`, `li`, `pre`, `code`, `strong`, `em` and `br`.
+The viewer creates React elements from the allowed tags without copying
+HTML attributes or event handlers. Executable and embedded content is discarded.
+Markdown is not interpreted. Literal HTML examples must escape angle brackets
+using HTML entities.
+
 Ответы карточки курса, структуры и содержимого урока передаются с
 `Cache-Control: no-store, no-cache`, поскольку доступные данные могут зависеть от текущего пользователя.
 

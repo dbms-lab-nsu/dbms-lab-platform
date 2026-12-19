@@ -15,6 +15,7 @@ concurrency:
 
 env:
   UI_BASE_URL: http://localhost:3000
+  SEED_DEMO_DATA: "true"
 
 jobs:
   ui-tests:

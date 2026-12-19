@@ -290,9 +290,18 @@ export default function CoursePage() {
                                 !lesson.isAccessible ? styles.lessonLocked : ""
                               }`}
                             >
-                              <span className={styles.lessonTitle}>
-                                {lesson.title}
-                              </span>
+                              {lesson.isAccessible ? (
+                                <Link
+                                  href={`/lessons/${lesson.id}`}
+                                  className={styles.lessonTitle}
+                                >
+                                  {lesson.title}
+                                </Link>
+                              ) : (
+                                <span className={styles.lessonTitle}>
+                                  {lesson.title}
+                                </span>
+                              )}
                               {!lesson.isAccessible && (
                                 <span className={styles.lockBadge}>
                                   Недоступно

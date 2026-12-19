@@ -11,8 +11,12 @@ Create the repository .env from .env.example if needed and set JWT_KEY.
 From the repository root:
 
 ```bash
-docker compose up --build -d
+SEED_DEMO_DATA=true docker compose up --build -d
 ```
+
+Course and lesson tests require the published demo course with four lessons.
+Run the backend in Development with demo data enabled.
+The tests register separate student accounts and persist their progress.
 
 Wait for http://localhost:3000/ and http://localhost:3000/api/health/db to return 200.
 The second URL also checks the frontend API proxy and database connection.

@@ -1,3 +1,5 @@
+import type { Lesson } from "./content";
+
 const API_PREFIX = "";
 
 export type ApiError =
@@ -185,9 +187,14 @@ export const api = {
     request<CourseDto>(`/api/courses/${id}`, {
       token,
     }),
-  getCourseStructure: (id: string, token?: string | null) =>
-    request<CourseStructureDto>(`/api/courses/${id}/structure`, {
+  getCourseStructure: (
+    id: string,
+    token?: string | null,
+    signal?: AbortSignal,
+  ) =>
+    request<CourseStructureDto>(`/api/courses/${encodeURIComponent(id)}/structure`, {
       token,
+      signal,
     }),
   enrollInCourse: (courseId: string, token: string) =>
     request<EnrollmentResponse>(`/api/me/enrollments/${courseId}`, {
@@ -208,4 +215,12 @@ export const api = {
       token,
       body: JSON.stringify({ status }),
     }),
+
+  lesson: (id: string, token: string, signal: AbortSignal) =>
+    request<Lesson>(`/api/lessons/${encodeURIComponent(id)}`, { token, signal }),
+
+  getCourseLessonProgress: (id: string, token: string, signal: AbortSignal) =>
+    request<Pick<LessonProgressResponse, "lessonId" | "status">[]>(
+      `/api/me/courses/${encodeURIComponent(id)}/lessons/progress`, { token, signal },
+    ),
 };
