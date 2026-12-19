@@ -134,7 +134,7 @@ async function parseError(res: Response): Promise<ApiError> {
   return { kind: "http", status: res.status, message, fieldErrors };
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init: RequestInit & { token?: string | null } = {},
 ): Promise<T> {
