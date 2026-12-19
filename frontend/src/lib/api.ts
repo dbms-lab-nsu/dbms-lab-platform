@@ -163,3 +163,4 @@ export const api = {
     request<CourseStructureDto>(`/api/courses/${id}/structure`, {
       token,
     }),
+};
