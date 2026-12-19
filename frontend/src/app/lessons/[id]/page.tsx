@@ -25,11 +25,17 @@ function errorMessage(error: unknown): string {
   return err.message || "Не удалось загрузить урок.";
 }
 
-/** The API sends lesson content as a string, not HTML; render it without dangerouslySetInnerHTML. */
+type AuthStatus = "loading" | "guest" | "authenticated" | "error";
+
+/** Remount the reader when the lesson or auth state changes to avoid stale content. */
 export default function LessonPage() {
-  const params = useParams();
-  const lessonId = params.id as string;
+  const lessonId = useParams().id as string;
   const { status } = useAuth();
+  return <LessonViewer key={`${lessonId}:${status}`} lessonId={lessonId} status={status} />;
+}
+
+/** The API sends lesson content as plain text, never as trusted HTML. */
+function LessonViewer({ lessonId, status }: { lessonId: string; status: AuthStatus }) {
   const [lesson, setLesson] = useState<LessonDto | null>(null);
   const [navigation, setNavigation] = useState<LessonNavigation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,28 +45,22 @@ export default function LessonPage() {
     if (status === "loading") return;
 
     let cancelled = false;
-    setLesson(null);
-    setNavigation(null);
-    setError(null);
 
     const token = status === "authenticated" || status === "error"
       ? readToken()
       : null;
-    if (!token) {
-      setLoading(false);
-      return;
-    }
+    if (!token) return;
+    const accessToken = token;
 
     async function load() {
-      setLoading(true);
       try {
-        const data = await api.getLesson(lessonId, token!);
+        const data = await api.getLesson(lessonId, accessToken);
         if (cancelled) return;
         setLesson(data);
 
         // Navigation is optional: don't hide a readable lesson if its outline fails.
         try {
-          const structure = await api.getCourseStructure(data.courseId, token);
+          const structure = await api.getCourseStructure(data.courseId, accessToken);
           if (cancelled) return;
           const lessons = structure.modules.flatMap(module =>
             module.topics.flatMap(topic =>
@@ -96,7 +96,7 @@ export default function LessonPage() {
     ? Boolean(readToken())
     : false;
 
-  if (status === "loading" || loading) {
+  if (status === "loading") {
     return <Container><div className={styles.state}>Загрузка урока...</div></Container>;
   }
   if (!hasToken) {
@@ -106,6 +106,9 @@ export default function LessonPage() {
         <Link href="/login" className={styles.link}>Войти</Link>
       </div></Container>
     );
+  }
+  if (loading) {
+    return <Container><div className={styles.state}>Загрузка урока...</div></Container>;
   }
   if (error || !lesson) {
     return (
