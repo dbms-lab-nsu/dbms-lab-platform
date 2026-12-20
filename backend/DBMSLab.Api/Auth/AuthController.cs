@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace DBMSLab.Api.Auth;
 
@@ -33,17 +34,43 @@ public sealed class AuthController(
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var result = await userManager.CreateAsync(user, request.Password);
-        if (!result.Succeeded)
-            return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+        try
+        {
+            var result = await userManager.CreateAsync(user, request.Password);
+            if (!result.Succeeded)
+                return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
 
-        var roleResult = await userManager.AddToRoleAsync(user, AppRoles.Student);
-        if (!roleResult.Succeeded)
-            return StatusCode(500, new { message = "Failed to assign the default role." });
+            var roleResult = await userManager.AddToRoleAsync(user, AppRoles.Student);
+            if (!roleResult.Succeeded)
+                return StatusCode(500, new { message = "Failed to assign the default role." });
 
-        await transaction.CommitAsync();
-        return StatusCode(StatusCodes.Status201Created,
-            new { id = user.Id, message = "Account created. You can sign in." });
+            await transaction.CommitAsync();
+            return StatusCode(StatusCodes.Status201Created,
+                new { id = user.Id, message = "Account created. You can sign in." });
+        }
+        catch (DbUpdateException ex) when (IsEmailUniqueViolation(ex))
+        {
+            // A concurrent request already created an account with this email.
+            return Conflict(new { message = "An account with this email already exists." });
+        }
+    }
+
+    private static bool IsEmailUniqueViolation(DbUpdateException ex)
+    {
+        var postgresException = FindPostgresException(ex.InnerException);
+        return postgresException is not null
+            && postgresException.SqlState == PostgresErrorCodes.UniqueViolation;
+    }
+
+    private static PostgresException? FindPostgresException(Exception? ex)
+    {
+        while (ex is not null)
+        {
+            if (ex is PostgresException postgresException)
+                return postgresException;
+            ex = ex.InnerException;
+        }
+        return null;
     }
 
     [HttpPost("login")]
