@@ -7,6 +7,7 @@ import Container from "@/components/ui/Container";
 import { useAuth } from "@/context/AuthContext";
 import { readToken } from "@/lib/auth-storage";
 import { authorApi, authorError, type EditorOutline } from "@/lib/author-api";
+import AuthorTopicTests from "@/components/author/AuthorTopicTests";
 import styles from "../../author.module.css";
 
 type EditFormProps = {
@@ -134,6 +135,7 @@ export default function AuthorCourseEditor() {
                     <EditForm key={`add-lesson-${topic.id}-${topic.lessons.length}`} bodyLabel="Текст урока" saveLabel="Добавить урок" busy={busy}
                       onSave={(title, content) => mutate(token => authorApi.addLesson(topic.id, { title, content }, token))} />
                   </section>}
+                  <AuthorTopicTests topicId={topic.id} lessons={topic.lessons} editable={draft} />
                 </div>
               </section>)}
               {draft && <section className={styles.panel}><h3>Добавить тему</h3>
@@ -146,7 +148,7 @@ export default function AuthorCourseEditor() {
             <EditForm key={`add-module-${course.id}-${course.modules.length}`} bodyLabel="Описание" saveLabel="Добавить модуль" busy={busy}
               onSave={(title, description) => mutate(token => authorApi.addModule(courseId, { title, description }, token))} />
           </section>}
-          <p className={styles.hint}>Порядок определяется временем добавления. После публикации структура становится доступна только для чтения. Тесты и лабораторные работы редактируются в отдельных задачах.</p>
+          <p className={styles.hint}>Модули, темы, уроки и тесты редактируются в черновике. После публикации их структура доступна только для чтения. Лабораторные работы пока не поддерживаются.</p>
         </>}
       </div>
     </Container>
