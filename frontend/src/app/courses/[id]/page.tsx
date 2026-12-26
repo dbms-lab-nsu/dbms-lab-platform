@@ -6,7 +6,8 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import { useAuth } from "@/context/AuthContext";
 import { readToken } from "@/lib/auth-storage";
-import { api, CourseDto, CourseStructureDto, CourseProgressDto, EnrollmentResponse, LessonProgressStatus, ApiError } from "@/lib/api";
+import { api, CourseDto, CourseStructureDto, EnrollmentResponse, LessonProgressStatus, ApiError } from "@/lib/api";
+import { CourseNavigationSnapshot } from "@/components/learning/NavigationWidgets";
 import styles from "./page.module.css";
 
 export default function CoursePage() {
@@ -21,7 +22,7 @@ export default function CoursePage() {
   const [errorCode, setErrorCode] = useState<number | null>(null);
 
   const [enrollment, setEnrollment] = useState<EnrollmentResponse | null>(null);
-  const [progress, setProgress] = useState<CourseProgressDto | null>(null);
+  const [navigationVersion, setNavigationVersion] = useState(0);
   const [enrolling, setEnrolling] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
 
@@ -99,17 +100,17 @@ export default function CoursePage() {
 
     async function loadEnrollmentAndProgress() {
       try {
-        const progressData = await api.getCourseProgress(courseId, token);
+        // The legacy endpoint remains useful for checking enrollment, but
+        // only counts lessons. The displayed progress comes from navigation.
+        await api.getCourseProgress(courseId, token);
         if (!cancelled) {
           setEnrollment({ courseId, enrolledAt: new Date().toISOString() });
-          setProgress(progressData);
         }
       } catch (err) {
         const apiErr = err as ApiError;
         if (apiErr.kind === "http" && apiErr.status === 403) {
           if (!cancelled) {
             setEnrollment(null);
-            setProgress(null);
           }
         }
       }
@@ -132,9 +133,6 @@ export default function CoursePage() {
     try {
       const enrollmentData = await api.enrollInCourse(courseId, token);
       setEnrollment(enrollmentData);
-
-      const progressData = await api.getCourseProgress(courseId, token);
-      setProgress(progressData);
     } catch (err) {
       const apiErr = err as ApiError;
       if (apiErr.kind === "network") {
@@ -159,9 +157,8 @@ export default function CoursePage() {
 
     try {
       await api.updateLessonProgress(lessonId, newStatus, token);
-
-      const progressData = await api.getCourseProgress(courseId, token);
-      setProgress(progressData);
+      // Remount the snapshot so the same page shows the updated total.
+      setNavigationVersion(version => version + 1);
     } catch (err) {
       const apiErr = err as ApiError;
       if (apiErr.kind === "network") {
@@ -232,21 +229,6 @@ export default function CoursePage() {
             </div>
           )}
 
-          {isEnrolled && progress && (
-            <div className={styles.progressSection}>
-              <div className={styles.progressBar}>
-                <div
-                  className={styles.progressFill}
-                  style={{ width: `${progress.progressPercent}%` }}
-                />
-              </div>
-              <p className={styles.progressText}>
-                Прогресс: {progress.completedLessons} из {progress.totalLessons} уроков
-                ({progress.progressPercent}%)
-              </p>
-            </div>
-          )}
-
           {!isAuthenticated && (
             <div className={styles.loginPrompt}>
               <p>
@@ -255,6 +237,10 @@ export default function CoursePage() {
             </div>
           )}
         </div>
+
+        {isEnrolled && <div style={{ marginBottom: 32 }}>
+          <CourseNavigationSnapshot key={`${courseId}-${navigationVersion}`} courseId={courseId} />
+        </div>}
 
         <div className={styles.content}>
           {structure.modules.length === 0 && (
@@ -265,7 +251,9 @@ export default function CoursePage() {
 
           {structure.modules.map((module) => (
             <div key={module.id} className={styles.module}>
-              <h2 className={styles.moduleTitle}>{module.title}</h2>
+              <h2 className={styles.moduleTitle}>
+                <Link href={`/courses/${courseId}/modules/${module.id}`}>{module.title}</Link>
+              </h2>
               {module.description && (
                 <p className={styles.moduleDescription}>{module.description}</p>
               )}
@@ -274,7 +262,11 @@ export default function CoursePage() {
                 <div className={styles.topics}>
                   {module.topics.map((topic) => (
                     <div key={topic.id} className={styles.topic}>
-                      <h3 className={styles.topicTitle}>{topic.title}</h3>
+                      <h3 className={styles.topicTitle}>
+                        <Link href={`/courses/${courseId}/topics/${topic.id}?moduleId=${module.id}`}>
+                          {topic.title}
+                        </Link>
+                      </h3>
                       {topic.description && (
                         <p className={styles.topicDescription}>
                           {topic.description}

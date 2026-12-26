@@ -5,11 +5,12 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import { useAuth } from "@/context/AuthContext";
 import { readToken } from "@/lib/auth-storage";
-import { api, request, type CourseProgressDto, type EnrollmentListResponse, type UserResponse } from "@/lib/api";
+import { api, request, type EnrollmentListResponse, type UserResponse } from "@/lib/api";
+import { loadLearningNavigation, statusLabel, type ProgressSummary } from "@/components/learning/navigation";
 import { authorError } from "@/lib/author-api";
 import styles from "./page.module.css";
 
-type LearningItem = { course: EnrollmentListResponse; progress: CourseProgressDto | null };
+type LearningItem = { course: EnrollmentListResponse; progress: ProgressSummary | null };
 
 export default function ProfilePage() {
   const { status, user, refreshMe } = useAuth();
@@ -33,10 +34,12 @@ function AuthenticatedProfile({ user, refreshMe }: { user: UserResponse; refresh
     const token = readToken();
     if (!token) return;
     let cancelled = false;
+    const controller = new AbortController();
     api.getMyEnrollments(token)
       .then(async courses => Promise.all(courses.map(async course => {
         try {
-          return { course, progress: await api.getCourseProgress(course.courseId, token) };
+          const navigation = await loadLearningNavigation(course.courseId, token, controller.signal);
+          return { course, progress: navigation.progress };
         } catch {
           return { course, progress: null };
         }
@@ -44,7 +47,7 @@ function AuthenticatedProfile({ user, refreshMe }: { user: UserResponse; refresh
       .then(data => { if (!cancelled) setItems(data); })
       .catch(e => { if (!cancelled) setError(authorError(e)); })
       .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, []);
 
   async function saveProfile(e: React.FormEvent<HTMLFormElement>) {
@@ -67,8 +70,8 @@ function AuthenticatedProfile({ user, refreshMe }: { user: UserResponse; refresh
     } finally { setSaving(false); }
   }
 
-  const totalCompleted = items.reduce((sum, item) => sum + (item.progress?.completedLessons ?? 0), 0);
-  const totalLessons = items.reduce((sum, item) => sum + (item.progress?.totalLessons ?? 0), 0);
+  const totalCompleted = items.reduce((sum, item) => sum + (item.progress?.completed ?? 0), 0);
+  const totalElements = items.reduce((sum, item) => sum + (item.progress?.total ?? 0), 0);
 
   return (
     <Container>
@@ -93,11 +96,11 @@ function AuthenticatedProfile({ user, refreshMe }: { user: UserResponse; refresh
         <section className={styles.card}>
           <h2>Моё обучение</h2>
           {loading ? <p>Загрузка прогресса…</p> : <>
-            <p>Курсов: <strong>{items.length}</strong>. Завершено уроков: <strong>{totalCompleted}</strong> из <strong>{totalLessons}</strong>.</p>
+            <p>Курсов: <strong>{items.length}</strong>. Завершено учебных элементов: <strong>{totalCompleted}</strong> из <strong>{totalElements}</strong>.</p>
             {items.some(x => x.progress === null) && <p className={styles.note}>Прогресс некоторых курсов недоступен.</p>}
             {items.length === 0 ? <p>Пока нет записей на курсы.</p> : <ul className={styles.list}>
               {items.map(({ course, progress }) => <li key={course.courseId}>
-                <span>{course.courseTitle}: {progress ? `${progress.progressPercent}%` : "нет данных"}</span>
+                <span>{course.courseTitle}: {progress ? `${progress.percent}% (${statusLabel(progress.status)})` : "нет данных"}</span>
               </li>)}
             </ul>}
           </>}
