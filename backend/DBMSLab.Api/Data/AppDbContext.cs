@@ -117,6 +117,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.TopicId, x.SortOrder }).IsUnique();
             entity.HasOne(x => x.Topic).WithMany().HasForeignKey(x => x.TopicId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Lesson).WithMany().HasForeignKey(x => x.LessonId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<TestQuestion>(entity =>
