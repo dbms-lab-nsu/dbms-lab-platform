@@ -6,14 +6,29 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import { useAuth } from "@/context/AuthContext";
 import { readToken } from "@/lib/auth-storage";
-import { api, CourseDto, CourseStructureDto, EnrollmentResponse, LessonProgressStatus, ApiError } from "@/lib/api";
+import { api, CourseDto, CourseStructureDto, LessonProgressStatus, ApiError } from "@/lib/api";
 import { CourseNavigationSnapshot } from "@/components/learning/NavigationWidgets";
 import styles from "./page.module.css";
+
+type EnrollmentView =
+  | { kind: "checking" }
+  | { kind: "not-enrolled" }
+  | { kind: "error"; message: string }
+  | { kind: "enrolled"; progressError: string | null };
+
+function enrollmentError(error: unknown): string {
+  const apiError = error as ApiError | null;
+  if (apiError?.kind === "network") return "Нет соединения с сервером.";
+  if (apiError?.kind === "http") return `Ошибка сервера (${apiError.status}).`;
+  return "Неизвестная ошибка.";
+}
 
 export default function CoursePage() {
   const params = useParams();
   const courseId = params.id as string;
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const activeUserId = user?.id;
+  const enrollmentScope = `${courseId}:${activeUserId ?? "guest"}`;
 
   const [course, setCourse] = useState<CourseDto | null>(null);
   const [structure, setStructure] = useState<CourseStructureDto | null>(null);
@@ -21,10 +36,17 @@ export default function CoursePage() {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<number | null>(null);
 
-  const [enrollment, setEnrollment] = useState<EnrollmentResponse | null>(null);
+  const [enrollmentSnapshot, setEnrollmentSnapshot] = useState<{
+    scope: string;
+    value: EnrollmentView;
+  }>({ scope: "", value: { kind: "checking" } });
+  const [enrollmentAttempt, setEnrollmentAttempt] = useState(0);
   const [navigationVersion, setNavigationVersion] = useState(0);
   const [enrolling, setEnrolling] = useState(false);
-  const [enrollError, setEnrollError] = useState<string | null>(null);
+  const enrollmentView: EnrollmentView =
+    enrollmentSnapshot.scope === enrollmentScope
+      ? enrollmentSnapshot.value
+      : { kind: "checking" };
 
   const [updatingLessonId, setUpdatingLessonId] = useState<string | null>(null);
 
@@ -90,56 +112,69 @@ export default function CoursePage() {
   }, [courseId, status]);
 
   useEffect(() => {
-    if (status !== "authenticated") return;
-
-    const rawToken = readToken();
-    if (!rawToken) return;
-    const token: string = rawToken;
+    if (status !== "authenticated" || !activeUserId) return;
 
     let cancelled = false;
+    const commit = (value: EnrollmentView) => {
+      if (!cancelled) setEnrollmentSnapshot({ scope: enrollmentScope, value });
+    };
 
     async function loadEnrollmentAndProgress() {
+      commit({ kind: "checking" });
+      const token = readToken();
+      if (!token) {
+        commit({ kind: "error", message: "Сессия истекла. Войдите снова." });
+        return;
+      }
+
+      // Confirm the actual enrollment separately from progress. A failing
+      // progress endpoint cannot turn an enrolled student into a guest.
       try {
-        // The legacy endpoint remains useful for checking enrollment, but
-        // only counts lessons. The displayed progress comes from navigation.
+        const enrollments = await api.getMyEnrollments(token);
+        if (cancelled) return;
+        if (!enrollments.some((item) => item.courseId === courseId)) {
+          commit({ kind: "not-enrolled" });
+          return;
+        }
+      } catch (error) {
+        commit({ kind: "error", message: enrollmentError(error) });
+        return;
+      }
+
+      commit({ kind: "enrolled", progressError: null });
+      try {
+        // This endpoint reports lesson progress; the composite percentage
+        // is rendered separately by CourseNavigationSnapshot.
         await api.getCourseProgress(courseId, token);
-        if (!cancelled) {
-          setEnrollment({ courseId, enrolledAt: new Date().toISOString() });
-        }
-      } catch (err) {
-        const apiErr = err as ApiError;
-        if (apiErr.kind === "http" && apiErr.status === 403) {
-          if (!cancelled) {
-            setEnrollment(null);
-          }
-        }
+      } catch (error) {
+        commit({ kind: "enrolled", progressError: enrollmentError(error) });
       }
     }
 
-    loadEnrollmentAndProgress();
-    return () => {
-      cancelled = true;
-    };
-  }, [courseId, status]);
+    void loadEnrollmentAndProgress();
+    return () => { cancelled = true; };
+  }, [courseId, status, activeUserId, enrollmentScope, enrollmentAttempt]);
 
   async function handleEnroll() {
-    const rawToken = readToken();
-    if (!rawToken) return;
-    const token: string = rawToken;
+    if (enrollmentView.kind !== "not-enrolled") return;
+    const token = readToken();
+    if (!token) {
+      setEnrollmentSnapshot({ scope: enrollmentScope,
+        value: { kind: "error", message: "Сессия истекла. Войдите снова." } });
+      return;
+    }
 
     setEnrolling(true);
-    setEnrollError(null);
-
     try {
-      const enrollmentData = await api.enrollInCourse(courseId, token);
-      setEnrollment(enrollmentData);
-    } catch (err) {
-      const apiErr = err as ApiError;
-      if (apiErr.kind === "network") {
-        setEnrollError("Не удалось подключиться к серверу");
-      } else {
-        setEnrollError(apiErr.message || "Не удалось записаться на курс");
-      }
+      await api.enrollInCourse(courseId, token);
+      setEnrollmentSnapshot({ scope: enrollmentScope,
+        value: { kind: "enrolled", progressError: null } });
+      setEnrollmentAttempt((attempt) => attempt + 1);
+    } catch (error) {
+      // The PUT may have reached the server even when the response failed.
+      // Recheck the enrollment instead of offering another write immediately.
+      setEnrollmentSnapshot({ scope: enrollmentScope,
+        value: { kind: "error", message: `Не удалось подтвердить запись. ${enrollmentError(error)}` } });
     } finally {
       setEnrolling(false);
     }
@@ -201,7 +236,7 @@ export default function CoursePage() {
   }
 
   const isAuthenticated = status === "authenticated";
-  const isEnrolled = enrollment !== null;
+  const isEnrolled = enrollmentView.kind === "enrolled";
 
   return (
     <Container>
@@ -214,18 +249,42 @@ export default function CoursePage() {
           <h1 className={styles.title}>{course.title}</h1>
           <p className={styles.description}>{course.description}</p>
 
-          {isAuthenticated && !isEnrolled && (
+          {isAuthenticated && enrollmentView.kind === "checking" && (
+            <p role="status" className={styles.progressText}>Проверяем запись на курс…</p>
+          )}
+
+          {isAuthenticated && enrollmentView.kind === "error" && (
             <div className={styles.enrollSection}>
-              <button
+              <p role="alert" className={styles.enrollError}>
+                Не удалось проверить запись на курс. {enrollmentView.message}
+              </p>
+              <button type="button" className={styles.statusBtn}
+                onClick={() => setEnrollmentAttempt((attempt) => attempt + 1)}>
+                Повторить проверку
+              </button>
+            </div>
+          )}
+
+          {isAuthenticated && enrollmentView.kind === "not-enrolled" && (
+            <div className={styles.enrollSection}>
+              <button type="button"
                 onClick={handleEnroll}
                 disabled={enrolling}
-                className={styles.enrollBtn}
-              >
+                className={styles.enrollBtn}>
                 {enrolling ? "Запись..." : "Начать обучение"}
               </button>
-              {enrollError && (
-                <p className={styles.enrollError}>{enrollError}</p>
-              )}
+            </div>
+          )}
+
+          {isAuthenticated && enrollmentView.kind === "enrolled" && enrollmentView.progressError && (
+            <div className={styles.enrollSection}>
+              <p role="alert" className={styles.enrollError}>
+                Запись на курс сохранена, но не удалось загрузить прогресс. {enrollmentView.progressError}
+              </p>
+              <button type="button" className={styles.statusBtn}
+                onClick={() => setEnrollmentAttempt((attempt) => attempt + 1)}>
+                Повторить загрузку
+              </button>
             </div>
           )}
 

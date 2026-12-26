@@ -187,3 +187,72 @@ def test_progress_save_error_and_retry(student):
     student.unroute(endpoint)
     finish.click()
     expect(article.get_by_text("Урок завершён", exact=True)).to_be_visible()
+
+
+@pytest.mark.mocked
+@pytest.mark.parametrize("failure_status", [500, 503, None], ids=["http-500", "http-503", "network"])
+def test_enrolled_progress_failure_never_offers_enrollment(student, failure_status):
+    """Progress errors must not masquerade as an absent enrollment."""
+    student.route(
+        "**/api/me/enrollments",
+        lambda route: route.fulfill(json=[{
+            "courseId": COURSE_ID,
+            "courseTitle": COURSE,
+            "enrolledAt": "2026-12-19T00:00:00Z",
+        }]),
+    )
+
+    endpoint = f"**/api/me/courses/{COURSE_ID}/progress"
+    responses = {"count": 0}
+
+    def mock_progress(route):
+        responses["count"] += 1
+        if responses["count"] == 1:
+            if failure_status is None:
+                route.abort("failed")
+            else:
+                route.fulfill(status=failure_status, json={"status": failure_status})
+        else:
+            route.fulfill(json={
+                "courseId": COURSE_ID,
+                "completedLessons": 1,
+                "totalLessons": 4,
+                "progressPercent": 25,
+            })
+
+    student.route(endpoint, mock_progress)
+    student.goto(f"/courses/{COURSE_ID}")
+    message = student.get_by_text("Запись на курс сохранена, но не удалось загрузить прогресс.", exact=False)
+    expect(message).to_be_visible()
+    expect(student.get_by_role("button", name="Начать обучение")).to_have_count(0)
+
+    with student.expect_response(re.compile(rf"/api/me/courses/{COURSE_ID}/progress$")) as response:
+        student.get_by_role("button", name="Повторить загрузку").click()
+    assert response.value.status == 200
+    expect(message).to_have_count(0)
+    expect(student.get_by_role("button", name="Начать обучение")).to_have_count(0)
+    assert responses["count"] == 2
+
+
+@pytest.mark.mocked
+def test_enrollment_lookup_failure_never_offers_enrollment(student):
+    """A failed enrollment lookup stays unknown until a retry succeeds."""
+    endpoint = "**/api/me/enrollments"
+    responses = {"count": 0}
+
+    def mock_enrollments(route):
+        responses["count"] += 1
+        if responses["count"] == 1:
+            route.fulfill(status=500, json={"status": 500})
+        else:
+            route.fulfill(json=[])
+
+    student.route(endpoint, mock_enrollments)
+    student.goto(f"/courses/{COURSE_ID}")
+
+    expect(student.get_by_text("Не удалось проверить запись на курс.", exact=False)).to_be_visible()
+    expect(student.get_by_role("button", name="Начать обучение")).to_have_count(0)
+
+    student.get_by_role("button", name="Повторить проверку").click()
+    expect(student.get_by_role("button", name="Начать обучение")).to_be_enabled()
+    assert responses["count"] == 2
