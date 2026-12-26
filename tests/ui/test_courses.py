@@ -26,7 +26,7 @@ def student(page, registered_user):
 def enroll(page):
     page.goto(f"/courses/{COURSE_ID}")
     page.get_by_role("button", name="Начать обучение").click()
-    expect(page.get_by_text(re.compile(r"Прогресс:\s*0 из 4"))).to_be_visible()
+    expect(page.get_by_role("region", name="Навигация по курсу")).to_be_visible()
 
 
 @pytest.mark.integration
@@ -110,7 +110,7 @@ def test_enrollment_and_lesson_completion(student):
     expect(article.get_by_text("Урок завершён", exact=True)).to_be_visible()
     expect(finish).to_have_count(0)
     student.get_by_role("link", name="← Вернуться к курсу").click()
-    expect(student.get_by_text(re.compile(r"Прогресс:\s*1 из 4"))).to_be_visible()
+    expect(student.get_by_text(re.compile(r"Прогресс:\s*1 из 5"))).to_be_visible()
 
 
 @pytest.mark.integration
@@ -256,3 +256,53 @@ def test_enrollment_lookup_failure_never_offers_enrollment(student):
     student.get_by_role("button", name="Повторить проверку").click()
     expect(student.get_by_role("button", name="Начать обучение")).to_be_enabled()
     assert responses["count"] == 2
+
+
+@pytest.mark.integration
+def test_course_completion_button_persists(student):
+    enroll(student)
+    row = student.locator(f'li:has(a[href="/lessons/{FIRST_ID}"])')
+    finish = row.get_by_role("button", name="Завершить", exact=True)
+    expect(finish).to_be_enabled()
+
+    finish.click()
+    done = row.get_by_role("button", name="✓ Завершено", exact=True)
+    expect(done).to_be_disabled()
+    expect(finish).to_have_count(0)
+
+    student.reload()
+    expect(row.get_by_role("button", name="✓ Завершено", exact=True)).to_be_disabled()
+
+
+@pytest.mark.mocked
+def test_course_completion_button_failure_can_retry(student):
+    enroll(student)
+    endpoint = f"**/api/me/lessons/{FIRST_ID}/progress"
+    student.route(endpoint, lambda route: route.fulfill(status=500, json={"status": 500}))
+
+    row = student.locator(f'li:has(a[href="/lessons/{FIRST_ID}"])')
+    finish = row.get_by_role("button", name="Завершить", exact=True)
+    finish.click()
+    expect(row.get_by_role("alert")).to_have_text(
+        "Не удалось сохранить статус урока. Попробуйте ещё раз."
+    )
+    expect(finish).to_be_enabled()
+    expect(row.get_by_role("button", name="✓ Завершено", exact=True)).to_have_count(0)
+
+    student.unroute(endpoint)
+    finish.click()
+    expect(row.get_by_role("button", name="✓ Завершено", exact=True)).to_be_disabled()
+
+
+@pytest.mark.mocked
+def test_course_lesson_status_loading_error_can_retry(student):
+    endpoint = f"**/api/me/courses/{COURSE_ID}/lessons/progress"
+    student.route(endpoint, lambda route: route.fulfill(status=503, json={"status": 503}))
+    enroll(student)
+    expect(student.get_by_text("Не удалось загрузить статусы уроков.", exact=True)).to_be_visible()
+    row = student.locator(f'li:has(a[href="/lessons/{FIRST_ID}"])')
+    expect(row.get_by_role("button", name="Проверка…", exact=True)).to_be_disabled()
+
+    student.unroute(endpoint)
+    student.get_by_role("button", name="Повторить загрузку статусов").click()
+    expect(row.get_by_role("button", name="Завершить", exact=True)).to_be_enabled()

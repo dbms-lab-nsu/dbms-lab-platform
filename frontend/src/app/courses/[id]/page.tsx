@@ -6,8 +6,9 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import { useAuth } from "@/context/AuthContext";
 import { readToken } from "@/lib/auth-storage";
-import { api, CourseDto, CourseStructureDto, LessonProgressStatus, ApiError } from "@/lib/api";
+import { api, CourseDto, CourseStructureDto, ApiError } from "@/lib/api";
 import { CourseNavigationSnapshot } from "@/components/learning/NavigationWidgets";
+import { useLessonCompletion } from "@/components/courses/useLessonCompletion";
 import styles from "./page.module.css";
 
 type EnrollmentView =
@@ -48,7 +49,12 @@ export default function CoursePage() {
       ? enrollmentSnapshot.value
       : { kind: "checking" };
 
-  const [updatingLessonId, setUpdatingLessonId] = useState<string | null>(null);
+  const lessonCompletion = useLessonCompletion(
+    courseId,
+    enrollmentScope,
+    enrollmentView.kind === "enrolled",
+    () => setNavigationVersion((version) => version + 1),
+  );
 
   useEffect(() => {
     if (status === "loading") {
@@ -180,32 +186,6 @@ export default function CoursePage() {
     }
   }
 
-  async function handleUpdateLessonStatus(
-    lessonId: string,
-    newStatus: LessonProgressStatus,
-  ) {
-    const rawToken = readToken();
-    if (!rawToken) return;
-    const token: string = rawToken;
-
-    setUpdatingLessonId(lessonId);
-
-    try {
-      await api.updateLessonProgress(lessonId, newStatus, token);
-      // Remount the snapshot so the same page shows the updated total.
-      setNavigationVersion(version => version + 1);
-    } catch (err) {
-      const apiErr = err as ApiError;
-      if (apiErr.kind === "network") {
-        alert("Не удалось подключиться к серверу");
-      } else {
-        alert(apiErr.message || "Не удалось обновить статус урока");
-      }
-    } finally {
-      setUpdatingLessonId(null);
-    }
-  }
-
   if (loading) {
     return (
       <Container>
@@ -301,6 +281,15 @@ export default function CoursePage() {
           <CourseNavigationSnapshot key={`${courseId}-${navigationVersion}`} courseId={courseId} />
         </div>}
 
+        {isEnrolled && lessonCompletion.state.kind === "error" && (
+          <div className={styles.lessonStatusError}>
+            <p role="alert">Не удалось загрузить статусы уроков.</p>
+            <button type="button" className={styles.statusBtn} onClick={lessonCompletion.retry}>
+              Повторить загрузку статусов
+            </button>
+          </div>
+        )}
+
         <div className={styles.content}>
           {structure.modules.length === 0 && (
             <div className={styles.state}>
@@ -361,16 +350,28 @@ export default function CoursePage() {
                               {lesson.isAccessible && isEnrolled && (
                                 <div className={styles.lessonActions}>
                                   <button
-                                    onClick={() =>
-                                      handleUpdateLessonStatus(lesson.id, "Completed")
-                                    }
-                                    disabled={updatingLessonId === lesson.id}
-                                    className={styles.statusBtn}
+                                    type="button"
+                                    onClick={() => void lessonCompletion.complete(lesson.id)}
+                                    disabled={lessonCompletion.state.kind !== "ready" ||
+                                      lessonCompletion.savingId !== null ||
+                                      lessonCompletion.isCompleted(lesson.id)}
+                                    className={`${styles.statusBtn} ${
+                                      lessonCompletion.isCompleted(lesson.id) ? styles.statusCompleted : ""
+                                    }`}
                                   >
-                                    {updatingLessonId === lesson.id
-                                      ? "..."
-                                      : "Завершить"}
+                                    {lessonCompletion.savingId === lesson.id
+                                      ? "Сохранение…"
+                                      : lessonCompletion.isCompleted(lesson.id)
+                                        ? "✓ Завершено"
+                                        : lessonCompletion.state.kind !== "ready"
+                                          ? "Проверка…"
+                                          : "Завершить"}
                                   </button>
+                                  {lessonCompletion.saveError?.lessonId === lesson.id && (
+                                    <p role="alert" className={styles.lessonSaveError}>
+                                      {lessonCompletion.saveError.message}
+                                    </p>
+                                  )}
                                 </div>
                               )}
                             </li>

@@ -20,6 +20,28 @@ export interface EditorLesson {
   sortOrder: number;
   isPublished: boolean;
 }
+export interface AuthorTestAnswerInput { text: string; isCorrect: boolean; }
+export interface AuthorTestQuestionInput { text: string; answerOptions: AuthorTestAnswerInput[]; }
+export interface AuthorTestInput {
+  title: string;
+  description: string;
+  lessonId: string | null;
+  questions: AuthorTestQuestionInput[];
+}
+export interface AuthorTest {
+  id: string;
+  topicId: string;
+  lessonId: string | null;
+  title: string;
+  description: string;
+  sortOrder: number;
+  questions: Array<{
+    id: string;
+    text: string;
+    sortOrder: number;
+    answerOptions: Array<{ id: string; text: string; isCorrect: boolean; sortOrder: number }>;
+  }>;
+}
 export interface EditorTopic {
   id: string;
   title: string;
@@ -71,4 +93,8 @@ export const authorApi = {
   addLesson: (id: string, body: Lesson, token: string) => write<EditorLesson>(`/api/author/topics/${id}/lessons`, "POST", token, body),
   editLesson: (id: string, body: Lesson, token: string) => write<EditorLesson>(`/api/author/lessons/${id}`, "PUT", token, body),
   deleteLesson: (id: string, token: string) => write<void>(`/api/author/lessons/${id}`, "DELETE", token),
+  topicTests: (id: string, token: string) => request<AuthorTest[]>(`/api/author/topics/${id}/tests`, { token }),
+  createTest: (id: string, body: AuthorTestInput, token: string) => write<AuthorTest>(`/api/author/topics/${id}/tests`, "POST", token, body),
+  updateTest: (id: string, body: AuthorTestInput, token: string) => write<AuthorTest>(`/api/author/tests/${id}`, "PUT", token, body),
+  deleteTest: (id: string, token: string) => write<void>(`/api/author/tests/${id}`, "DELETE", token),
 };

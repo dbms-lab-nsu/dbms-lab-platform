@@ -1,0 +1,17 @@
+.question {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.question legend { font-weight: 650; padding: 0 6px; }
+.options { display: grid; gap: 10px; }
+.option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.option > button { padding: 10px; }
+.correctLabel { align-self: center; display: flex; padding: 8px; align-items: center; }
+.correctLabel input { width: 18px; height: 18px; }
+.testItem { border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; display: grid; gap: 12px; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@media (max-width: 600px) { .option { grid-template-columns: auto minmax(0, 1fr); } .option > button { grid-column: 2; justify-self: start; } }

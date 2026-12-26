@@ -192,6 +192,8 @@
 
 .lessonActions {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
 }
 
@@ -212,6 +214,30 @@
 .statusBtn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.statusBtn.statusCompleted:disabled {
+  color: #82d6a1;
+  border-color: rgba(76, 175, 80, 0.6);
+  background: rgba(76, 175, 80, 0.12);
+  opacity: 1;
+  cursor: default;
+}
+
+.lessonSaveError {
+  max-width: 24rem;
+  color: var(--danger);
+  font-size: 13px;
+  text-align: right;
+}
+
+.lessonStatusError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  color: var(--danger);
 }
 
 .state {
