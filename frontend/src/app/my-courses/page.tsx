@@ -5,12 +5,13 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import { useAuth } from "@/context/AuthContext";
 import { readToken } from "@/lib/auth-storage";
-import { api, EnrollmentListResponse, CourseProgressDto, ApiError } from "@/lib/api";
+import { api, type EnrollmentListResponse, type ApiError } from "@/lib/api";
+import { loadLearningNavigation, statusLabel, type ProgressSummary } from "@/components/learning/navigation";
 import styles from "./page.module.css";
 
 interface EnrollmentWithProgress {
   enrollment: EnrollmentListResponse;
-  progress: CourseProgressDto | null;
+  progress: ProgressSummary | null;
 }
 
 export default function MyCoursesPage() {
@@ -32,6 +33,7 @@ export default function MyCoursesPage() {
     const token: string = rawToken;
 
     let cancelled = false;
+    const controller = new AbortController();
 
     async function loadEnrollments() {
       setLoading(true);
@@ -43,11 +45,12 @@ export default function MyCoursesPage() {
         const enrollmentsWithProgress = await Promise.all(
           enrollmentsData.map(async (enrollment) => {
             try {
-              const progress = await api.getCourseProgress(
+              const navigation = await loadLearningNavigation(
                 enrollment.courseId,
                 token,
+                controller.signal,
               );
-              return { enrollment, progress };
+              return { enrollment, progress: navigation.progress };
             } catch {
               return { enrollment, progress: null };
             }
@@ -76,6 +79,7 @@ export default function MyCoursesPage() {
     loadEnrollments();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [status]);
 
@@ -143,20 +147,20 @@ export default function MyCoursesPage() {
               <p className={styles.cardDate}>
                 Записан: {new Date(enrollment.enrolledAt).toLocaleDateString("ru-RU")}
               </p>
-              {progress && (
+              {progress ? (
                 <div className={styles.progressSection}>
                   <div className={styles.progressBar}>
                     <div
                       className={styles.progressFill}
-                      style={{ width: `${progress.progressPercent}%` }}
+                      style={{ width: `${progress.percent}%` }}
                     />
                   </div>
                   <p className={styles.progressText}>
-                    {progress.completedLessons} из {progress.totalLessons} уроков
-                    ({progress.progressPercent}%)
+                    Учебных элементов: {progress.completed} из {progress.total} ({progress.percent}%)
+                    — {statusLabel(progress.status)}
                   </p>
                 </div>
-              )}
+              ) : <p className={styles.progressText}>Прогресс недоступен</p>}
             </Link>
           ))}
         </div>

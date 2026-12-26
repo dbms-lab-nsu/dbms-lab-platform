@@ -1,0 +1,12 @@
+.page { padding: 38px 0 64px; display: grid; gap: 20px; }
+.page a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.page h1 { font-size: clamp(24px, 3.5vw, 36px); }
+.page p { line-height: 1.65; }
+.form { display: grid; gap: 18px; }
+.question { border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; display: grid; gap: 12px; background: var(--header-bg); }
+.question legend { font-weight: 600; padding: 0 6px; }
+.option { display: flex; align-items: flex-start; gap: 12px; padding: 7px; cursor: pointer; }
+.option input { margin-top: 5px; }
+.button { justify-self: start; border: 0; border-radius: 8px; background: var(--primary); color: white; font-weight: 600; padding: 12px 18px; }
+.button:disabled { opacity: 0.55; cursor: not-allowed; }
+.result { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--border-color); border-radius: 10px; }
