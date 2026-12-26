@@ -8,14 +8,6 @@ import pytest
 pytestmark = pytest.mark.perfomance
 
 
-@pytest.mark.xfail(
-    reason=(
-        "Concurrent duplicate registration returns 500 instead of 409: "
-        "https://github.com/dbms-lab-nsu/dbms-lab-platform/issues/8"
-    ),
-    strict=True,
-    raises=AssertionError,
-)
 def test_register_same_email_concurrently(api_client, user_data):
     payloads = [
         {
