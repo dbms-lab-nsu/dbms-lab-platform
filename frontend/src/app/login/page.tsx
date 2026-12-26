@@ -54,9 +54,12 @@ export default function LoginPage() {
       } else if (apiErr.status === 401) {
         setFormError("Неверный email или пароль.");
       } else if (apiErr.status === 400) {
-        setFormError(apiErr.message || "Некорректный запрос.");
+        setFormError("Не удалось выполнить вход. Проверьте введённые данные.");
+      } else if (apiErr.status === 429) {
+        setFormError("Слишком много попыток входа. Попробуйте позже.");
       } else {
-        setFormError(apiErr.message || "Не удалось войти. Попробуйте позже.");
+        // Never expose arbitrary ProblemDetails titles or backend error text.
+        setFormError("Не удалось выполнить вход. Попробуйте позже.");
       }
     } finally {
       setSubmitting(false);

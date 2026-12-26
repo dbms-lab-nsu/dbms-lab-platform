@@ -149,12 +149,16 @@ def test_registration_and_session_lifecycle(page, viewport_width):
     ("status", "payload", "message"),
     [
         (401, {"title": "Request failed"}, "Неверный email или пароль."),
-        (403, {}, "Ошибка сервера (403)"),
-        (404, {}, "Ошибка сервера (404)"),
-        (403, {"title": "Доступ запрещён"}, "Доступ запрещён"),
-        (404, {"title": "Ресурс не найден"}, "Ресурс не найден"),
-        (500, {"message": "Ошибка сервиса"}, "Ошибка сервиса"),
-        (500, {"error": "Сервис недоступен"}, "Сервис недоступен"),
+        (400, {"title": "Request failed"}, "Не удалось выполнить вход. Проверьте введённые данные."),
+        (403, {}, "Не удалось выполнить вход. Попробуйте позже."),
+        (404, {}, "Не удалось выполнить вход. Попробуйте позже."),
+        (403, {"title": "Request failed"}, "Не удалось выполнить вход. Попробуйте позже."),
+        (404, {"title": "Request failed"}, "Не удалось выполнить вход. Попробуйте позже."),
+        (403, {"title": "Доступ запрещён"}, "Не удалось выполнить вход. Попробуйте позже."),
+        (404, {"title": "Ресурс не найден"}, "Не удалось выполнить вход. Попробуйте позже."),
+        (500, {"message": "Ошибка сервиса"}, "Не удалось выполнить вход. Попробуйте позже."),
+        (500, {"error": "Сервис недоступен"}, "Не удалось выполнить вход. Попробуйте позже."),
+        (429, {"title": "Request failed"}, "Слишком много попыток входа. Попробуйте позже."),
         (None, {}, "Сервер недоступен. Проверьте соединение и попробуйте позже."),
     ],
 )
@@ -173,5 +177,6 @@ def test_login_error(page, status, payload, message):
     page.goto("/login")
     submit_login(page, "ui@example.com", "Password123!")
     expect(page.get_by_role("main").get_by_text(message, exact=True)).to_be_visible()
+    expect(page.get_by_role("main").get_by_text("Request failed", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Войти", exact=True)).to_be_enabled()
     expect(page).to_have_url(re.compile(r"/login$"))
